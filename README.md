@@ -7,11 +7,23 @@ Windows 10/11 x64 桌面小工具，只做两件事：
 
 当前版本：**v1.0.0**（2026-12-14 定稿）。功能、调度精度、独立播放器与界面均已验收，并在干净的 Windows 虚拟机上按测试清单逐项实测通过。
 
-**下载**：到 [Releases](../../releases) 页取 `键鼠精灵_v1.0.0_x64.zip`，解压后双击 `MouseKeyAssistant.exe` 即可，无需安装。
+**下载**：到 [Releases](../../releases) 页取 `MouseKeyAssistant_v1.0.0_x64.zip`，解压后双击 `MouseKeyAssistant.exe` 即可，无需安装。
 
 **许可**：GPL-3.0-only（见 `LICENSE`）。源码构建见第 9 节；`tools/release.ps1` 一次产出可分发版本。
 
 离线、免安装、普通用户权限运行。没有账号、没有联网遥测、没有驱动、没有后台静默录制、没有自启动、没有脚本执行、没有云同步、没有任意代码插件。
+
+---
+
+## 界面
+
+| 鼠标连点 | 键鼠录制 |
+|---|---|
+| ![鼠标连点](docs/screenshots/01-clicker.png) | ![键鼠录制](docs/screenshots/02-recorder.png) |
+
+“编译”导出的独立播放器（不需要主程序即可运行）：
+
+![独立播放器](docs/screenshots/03-player.png)
 
 ---
 
