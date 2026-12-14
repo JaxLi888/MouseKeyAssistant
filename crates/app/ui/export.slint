@@ -1,0 +1,205 @@
+// 编译窗口：同一语言——单行设置 + 右下按钮，无卡片堆叠。
+
+import { LineEdit, CheckBox, ComboBox } from "std-widgets.slint";
+import { Theme, ChoiceItem, FlatButton, SettingRow, MutedText } from "theme.slint";
+import { Ui } from "state.slint";
+
+export component ExportDialog inherits Rectangle {
+    background: #00000044;
+
+    // Esc 关闭（键盘用户与自动化都能用）
+    esc := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == "\u{1b}") { Ui.request("export-close"); return accept; }
+            return reject;
+        }
+    }
+    TouchArea { }
+
+    Rectangle {
+        width: min(parent.width - 24px, 552px);
+        height: min(parent.height - 24px, 392px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.panel;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.line;
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                Text {
+                    text: "编译为独立播放器";
+                    color: Theme.text;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-title;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                MutedText { text: "打开后需手动播放"; }
+            }
+
+            Rectangle { height: 1px; background: Theme.line; }
+
+            SettingRow {
+                label: "输出文件";
+                Rectangle {
+                    horizontal-stretch: 0;
+                    width: 300px;
+                    height: 28px;
+                    border-radius: Theme.radius;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.field;
+                    LineEdit {
+                        x: 5px;
+                        y: 1px;
+                        width: parent.width - 10px;
+                        height: 26px;
+                        text: Ui.export-path;
+                        edited(text) => { Ui.request("export-path-changed"); }
+                    }
+                }
+                FlatButton { text: "选择…"; clicked => { Ui.request("export-browse"); } }
+            }
+
+            SettingRow {
+                label: "倍率";
+                HorizontalLayout {
+                    spacing: 4px;
+                    ChoiceItem {
+                        text: "0.5×";
+                        square: true;
+                        checked: Ui.export-speed-preset == 0;
+                        picked => { Ui.request("export-speed-0"); }
+                    }
+                    ChoiceItem {
+                        text: "1×";
+                        square: true;
+                        checked: Ui.export-speed-preset == 1;
+                        picked => { Ui.request("export-speed-1"); }
+                    }
+                    ChoiceItem {
+                        text: "2×";
+                        square: true;
+                        checked: Ui.export-speed-preset == 2;
+                        picked => { Ui.request("export-speed-2"); }
+                    }
+                    ChoiceItem {
+                        text: "100×";
+                        square: true;
+                        checked: Ui.export-speed-preset == 3;
+                        picked => { Ui.request("export-speed-3"); }
+                    }
+                    ChoiceItem {
+                        text: "自定义";
+                        square: true;
+                        checked: Ui.export-speed-preset == 4;
+                        picked => { Ui.request("export-speed-4"); }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 0;
+                        width: 52px;
+                        height: 28px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: Ui.export-speed-preset == 4 ? Theme.primary : Theme.line;
+                        background: Theme.field;
+                        LineEdit {
+                            x: 5px;
+                            y: 1px;
+                            width: parent.width - 10px;
+                            height: 26px;
+                            text: Ui.export-custom-speed-text;
+                            edited(text) => { Ui.request("export-speed-4"); }
+                        }
+                    }
+
+                }
+            }
+
+            SettingRow {
+                label: "次数";
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        horizontal-stretch: 0;
+                        width: 64px;
+                        height: 28px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        background: Theme.field;
+                        LineEdit {
+                            x: 5px;
+                            y: 1px;
+                            width: parent.width - 10px;
+                            height: 26px;
+                            text: Ui.export-count-text;
+                            enabled: !Ui.export-infinite;
+                            edited(text) => { Ui.request("export-count-changed|" + text); }
+                        }
+                    }
+                    CheckBox {
+                        text: "无限循环";
+                        checked: Ui.export-infinite;
+                        toggled => { Ui.request("export-infinite-changed"); }
+                    }
+                }
+            }
+
+            SettingRow {
+                label: "热键";
+                HorizontalLayout {
+                    spacing: 8px;
+                    MutedText { text: "播放"; }
+                    ComboBox {
+                        width: 132px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.export-play-hotkey;
+                        selected(value) => { Ui.request("export-play-hotkey-changed"); }
+                    }
+                    MutedText { text: "急停"; }
+                    ComboBox {
+                        width: 132px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.export-stop-hotkey;
+                        selected(value) => { Ui.request("export-stop-hotkey-changed"); }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.line; }
+
+            MutedText { text: Ui.export-summary; }
+            MutedText { text: Ui.export-template-info; }
+
+            if Ui.export-error != "" : Text {
+                text: Ui.export-error;
+                color: Theme.error;
+                font-family: Theme.font;
+                font-size: Theme.fs-small;
+                wrap: word-wrap;
+            }
+
+            Rectangle { }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { }
+                FlatButton { text: "取消"; clicked => { Ui.request("export-close"); } }
+                FlatButton {
+                    text: Ui.export-busy ? "正在导出…" : "导出 EXE";
+                    primary: true;
+                    enabled: !Ui.export-busy && Ui.export-enabled;
+                    clicked => { Ui.request("export-start"); }
+                }
+            }
+        }
+    }
+}

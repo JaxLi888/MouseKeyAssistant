@@ -1,0 +1,13 @@
+[package]
+name = "mka-format"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵 .mka 文件格式、校验与导出数据封装"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+

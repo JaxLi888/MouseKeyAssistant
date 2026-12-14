@@ -1,0 +1,162 @@
+// 主窗口：绿色顶栏（模块导航 + 设置）+ 内容区 + 常驻底栏。
+// 底栏永远是：状态点 + 状态词 + 当前任务热键 + 紧急停止键 + 急停按钮。
+
+import { Theme, NavTab, NoticeLine, KeyCap, FlatButton, RowCenter, HeaderAction } from "theme.slint";
+import { Ui } from "state.slint";
+import { ClickerPage } from "clicker.slint";
+import { RecorderPage } from "recorder.slint";
+import { SettingsDialog } from "settings.slint";
+import { ExportDialog } from "export.slint";
+
+import { EventRow } from "state.slint";
+export { Ui, Theme, EventRow }
+
+export component MainWindow inherits Window {
+    title: "键鼠精灵";
+    // 标题栏 / 任务栏图标（与 EXE 资源图标同一张图）
+    icon: @image-url("../../../assets/icon-256.png");
+    min-width: 720px;
+    min-height: 520px;
+    default-font-family: Theme.font;
+    background: Theme.bg;
+
+
+    root-layer := Rectangle {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            spacing: 0px;
+
+            // ── 顶栏 ──
+            Rectangle {
+                height: Theme.header-h;
+                background: Theme.header;
+                HorizontalLayout {
+                    padding-left: 0px;
+                    padding-right: 0px;
+                    spacing: 0px;
+
+                    NavTab {
+                        title: "鼠标连点";
+                        clicker-icon: true;
+                        active: Ui.tab == 0;
+                        picked => { Ui.request("tab-0"); }
+                    }
+                    NavTab {
+                        title: "键鼠录制";
+                        recorder-icon: true;
+                        active: Ui.tab == 1;
+                        picked => { Ui.request("tab-1"); }
+                    }
+                    HeaderAction {
+                        text: "设置";
+                        clicked => { Ui.request("open-settings"); }
+                    }
+                }
+            }
+
+            // ── 内容 ──
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg;
+                VerticalLayout {
+                    spacing: 0px;
+                    Rectangle {
+                        vertical-stretch: 0;
+                        // 与提示条自身可见性保持一致：被用户点掉时整块收起，避免留白
+                        height: (Ui.notice != "" && Ui.notice != Ui.notice-dismissed) ? 42px : 0px;
+                        background: transparent;
+                        NoticeLine {
+                            x: 12px;
+                            y: 6px;
+                            width: parent.width - 24px;
+                            text: Ui.notice;
+                            level: Ui.notice-level;
+                            hidden-by-user: Ui.notice != "" && Ui.notice == Ui.notice-dismissed;
+                            dismissed => { Ui.notice-dismissed = Ui.notice; }
+                        }
+                    }
+                    if Ui.tab == 0 : ClickerPage {
+                        trigger => {
+                            if (Ui.clicker-running || Ui.clicker-arming) {
+                                Ui.request("stop-task");
+                            } else {
+                                Ui.request("start-clicker");
+                            }
+                        }
+                    }
+                    if Ui.tab == 1 : RecorderPage {
+                    }
+                }
+            }
+
+            // ── 底栏 ──
+            Rectangle {
+                height: Theme.footer-h;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                RowCenter {
+                    x: 18px;
+                    y: 0px;
+                    width: parent.width - 36px;
+                    height: parent.height;
+                    gap: 8px;
+                    Text {
+                        text: "●";
+                        color: Ui.status-level == 1 ? Theme.running : Theme.success;
+                        font-family: Theme.font;
+                        font-size: 9px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 0;
+                    }
+                    Text {
+                        text: Ui.status-text;
+                        color: Theme.text;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-small;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        // 录制页悬停文件行时在底栏显示完整名称
+                        text: Ui.hover-text;
+                        visible: self.text != "";
+                        color: Theme.muted;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle { }
+                    // 跨页运行时的普通停止入口
+                    FlatButton {
+                        text: "停止";
+                        danger: true;
+                        visible: Ui.busy && !((Ui.tab == 0 && (Ui.clicker-running || Ui.clicker-arming))
+                            || (Ui.tab == 1 && (Ui.playing || Ui.recording)));
+                        clicked => { Ui.request("stop-task"); }
+                    }
+                        KeyCap { text: Ui.hk-emergency-text; tall: true; }
+                    FlatButton {
+                        text: "急停";
+                        danger: true;
+                        clicked => { Ui.request("emergency-stop"); }
+                    }
+                }
+            }
+        }
+
+        // 覆盖层
+        if Ui.settings-open : SettingsDialog {
+            x: 0; y: 0; width: 100%; height: 100%;
+        }
+        if Ui.export-open : ExportDialog {
+            x: 0; y: 0; width: 100%; height: 100%;
+        }
+    }
+}

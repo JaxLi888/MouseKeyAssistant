@@ -1,0 +1,15 @@
+[package]
+name = "mka-export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵导出器：固定播放器模板 + 数据封装 + 导出校验"
+
+[dependencies]
+mka-format.workspace = true
+thiserror.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+] }

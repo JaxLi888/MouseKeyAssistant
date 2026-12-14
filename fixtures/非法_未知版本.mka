@@ -1,0 +1,8 @@
+{
+  "version": 99,
+  "name": "未知版本",
+  "duration_us": 1000,
+  "client": {"width_px": 800, "height_px": 600, "dpi": 96},
+  "desktop": {"x": 0, "y": 0, "width_px": 1920, "height_px": 1080},
+  "events": []
+}

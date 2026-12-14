@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/app",
+    "crates/core",
+    "crates/macro-format",
+    "crates/platform-windows",
+    "crates/player",
+    "crates/exporter",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+mka-core = { path = "crates/core" }
+mka-format = { path = "crates/macro-format" }
+mka-win = { path = "crates/platform-windows" }
+mka-export = { path = "crates/exporter" }
+
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+anyhow = "1.0.104"
+crossbeam-channel = "0.5.17"
+tracing = "0.1.44"
+rfd = "0.18.0"
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "backend-winit",
+    "renderer-winit-software",
+    "compat-1-2",
+] }
+slint-build = "1.19.1"
+windows = "0.101.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[profile.release.package."*"]
+opt-level = "s"
+
+[profile.dev]
+opt-level = 1

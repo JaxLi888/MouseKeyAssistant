@@ -1,0 +1,437 @@
+// 鼠标连点页（自上而下，禁止垂直居中 / 禁止 spacer 分散）
+//
+// 结构：4 行设置（40+4=44 高，行间 1px 横线）→ 间距 16 → [提示条由外层提供] →
+//       主操作带（弹性 104–160，吸收窗口高度变化）→ 间距 16 → 统计/说明行 30 → 下边距 18
+// 主操作带是单一按钮语义：整块一个 TouchArea + 一个焦点位置，内部只有文字与键帽。
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme, SettingRow, RowCenter, ChoiceItem, KeyCap, RowSeparator } from "theme.slint";
+import { Ui } from "state.slint";
+
+/// 行内的小号文字按钮（“修改”这类次要动作）。
+component FlatHintButton inherits Rectangle {
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    in property <string> text;
+    in-out property <bool> enabled: true;
+    /// 键帽样式：琥珀底 + 等宽字体，用于和“修改”等按钮同高同宽的快捷键显示
+    in property <bool> keycap: false;
+    /// 高度可由使用方指定，默认 26（行内次要按钮）
+    in property <length> box-h: 26px;
+    height: root.box-h;
+    min-width: 56px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.keycap ? Theme.keycap : Theme.line;
+    background: root.keycap ? Theme.keycap
+        : (!enabled ? Theme.quiet : (touch.has-hover ? Theme.quiet-hover : Theme.panel));
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: root.keycap ? Theme.keycap-text : (root.enabled ? Theme.muted : Theme.line);
+            font-family: root.keycap ? Theme.mono : Theme.font;
+            font-size: Theme.fs-small;
+            font-weight: root.keycap ? 700 : 400;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    callback clicked();
+}
+
+export component ClickerPage inherits Rectangle {
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: transparent;
+
+    // 应用后输入框转为只读灰态；再次点击输入框可重新编辑
+    property <bool> interval-applied: false;
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 16px;
+        padding-bottom: 12px;
+        spacing: 0px;
+
+        // ── 行 1：点击类型（只用三选一表达当前选择，不再右侧重复文字）──
+        SettingRow {
+            vertical-stretch: 0;
+            height: 52px;
+            label: "点击类型";
+            RowCenter {
+                gap: 8px;
+                ChoiceItem {
+                    text: "左键";
+                    wide: true;
+                    checked: Ui.click-button == 0;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-button-0"); }
+                }
+                ChoiceItem {
+                    text: "中键";
+                    wide: true;
+                    checked: Ui.click-button == 1;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-button-1"); }
+                }
+                ChoiceItem {
+                    text: "右键";
+                    wide: true;
+                    checked: Ui.click-button == 2;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-button-2"); }
+                }
+            }
+        }
+        RowSeparator { }
+
+        // ── 行 2：点击模式 ──
+        SettingRow {
+            vertical-stretch: 0;
+            height: 52px;
+            label: "点击模式";
+            RowCenter {
+                gap: 8px;
+                ChoiceItem {
+                    text: "高效 100 ms";
+                    square: true;
+                    wide: true;
+                    checked: Ui.click-mode == 0;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-mode-0"); }
+                }
+                ChoiceItem {
+                    text: "极速 10 ms";
+                    square: true;
+                    wide: true;
+                    checked: Ui.click-mode == 1;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-mode-1"); }
+                }
+                ChoiceItem {
+                    text: "自定义";
+                    square: true;
+                    wide: true;
+                    checked: Ui.click-mode == 2;
+                    enabled: !Ui.clicker-config-locked;
+                    picked => { Ui.request("pick-mode-2"); }
+                }
+            }
+        }
+        RowSeparator { }
+
+        // ── 行 3：点击间隔（绝对定位，列宽固定，任何模式都严格对齐）──
+        Rectangle {
+            vertical-stretch: 0;
+            height: 52px;
+            background: transparent;
+
+            Text {
+                x: 0px;
+                y: 0px;
+                width: 88px;
+                height: parent.height;
+                text: "点击间隔";
+                color: Theme.text;
+                font-family: Theme.font;
+                font-size: Theme.fs-body;
+                vertical-alignment: center;
+            }
+            // 输入框：x=98, 宽 96, 高 30, 行内居中（(52-30)/2 = 11）
+            Rectangle {
+                x: 98px;
+                y: 11px;
+                width: 96px;
+                height: 30px;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: Ui.custom-interval-error != "" && Ui.click-mode == 2 ? Theme.error
+                    : (Ui.click-mode == 2 ? Theme.primary : Theme.line);
+                background: (Ui.click-mode == 2 && !root.interval-applied && !Ui.clicker-config-locked)
+                    ? Theme.field : Theme.quiet;
+                LineEdit {
+                    x: 6px;
+                    y: 2px;
+                    width: parent.width - 12px;
+                    height: 26px;
+                    text <=> Ui.custom-interval-text;
+                    enabled: Ui.click-mode == 2 && !Ui.clicker-config-locked && !root.interval-applied;
+                    edited(text) => { Ui.request("click-interval|" + text); }
+                    accepted => { Ui.request("click-interval|" + self.text); }
+                }
+                TouchArea {
+                    enabled: Ui.click-mode == 2 && root.interval-applied && !Ui.clicker-config-locked;
+                    mouse-cursor: pointer;
+                    clicked => { root.interval-applied = false; }
+                }
+            }
+            Text {
+                x: 200px;
+                y: 0px;
+                height: parent.height;
+                text: "秒";
+                color: Theme.muted;
+                font-family: Theme.font;
+                font-size: Theme.fs-small;
+                vertical-alignment: center;
+            }
+            // 动作槽：x=222, 宽 64, 高 30，自定义模式=应用，预设模式=只读
+            if Ui.click-mode == 2 && !Ui.clicker-config-locked : FlatHintButton {
+                x: 222px;
+                y: 11px;
+                width: 64px;
+                text: "应用";
+                box-h: Theme.ctrl-h;
+                enabled: !root.interval-applied;
+                clicked => {
+                    Ui.request("click-interval|" + Ui.custom-interval-text);
+                    root.interval-applied = true;
+                }
+            }
+            if Ui.click-mode != 2 || Ui.clicker-config-locked : Rectangle {
+                x: 222px;
+                y: 11px;
+                width: 64px;
+                height: 30px;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: Theme.quiet;
+                Text {
+                    text: "只读";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                x: 300px;
+                y: 0px;
+                height: parent.height;
+                text: "实际 " + Ui.theoretical-rate-text;
+                color: Theme.sel-fg;
+                font-family: Theme.font;
+                font-size: 16px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            if Ui.click-mode == 2 : Text {
+                x: 470px;
+                y: 0px;
+                height: parent.height;
+                text: "0.001–3600 秒";
+                color: Theme.muted;
+                font-family: Theme.font;
+                font-size: Theme.fs-small;
+                vertical-alignment: center;
+            }
+        }
+        RowSeparator { }
+
+        // ── 行 4：全局热键 ──
+        SettingRow {
+            vertical-stretch: 0;
+            height: 52px;
+            label: "全局热键";
+            RowCenter {
+                gap: 10px;
+                // 与右侧“修改”按钮同一个组件、同一高度，保证完全齐平
+                FlatHintButton { text: Ui.clicker-hotkey; keycap: true; }
+                FlatHintButton { text: "修改"; clicked => { Ui.request("open-settings"); } }
+                Text {
+                    text: "长按不重复触发";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // ── 行组与主操作之间：唯一的区块间距 ──
+        Rectangle { vertical-stretch: 0; height: 16px; background: transparent; }
+
+        // ── 主操作带：弹性 104–160，窗口高时吸收余量，有提示条时被压缩 ──
+        Rectangle {
+            horizontal-stretch: 1;
+            vertical-stretch: 0;
+            height: Math.max(72px, parent.height - 289px);
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: root.band-danger ? Theme.danger
+                : (action-focus.has-focus ? Theme.primary
+                : (Ui.clicker-arming ? Theme.warn : Theme.action-border));
+            background: root.band-danger ? Theme.danger
+                : Ui.clicker-arming ? Theme.warn-bg
+                : Theme.action-bg;
+
+            action-focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == "\n") {
+                        root.trigger();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
+            RowCenter {
+                x: 18px;
+                y: 0px;
+                width: parent.width - 36px;
+                height: parent.height;
+                gap: 16px;
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    spacing: 4px;
+                    alignment: center;
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 8px;
+                        alignment: start;
+                        Text {
+                            text: root.band-danger ? "正在连点" : (Ui.clicker-arming ? "即将开始" : "按");
+                            color: root.band-danger ? Theme.on-danger : Theme.action-text;
+                            font-family: Theme.font;
+                            font-size: 20px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        if !root.band-danger : KeyCap { text: Ui.clicker-hotkey; big: true; }
+                        Text {
+                            text: root.band-danger
+                                ? "· " + root.button-name + " · " + root.mode-name
+                                : (Ui.clicker-arming
+                                    ? "· " + root.button-name + " · 2 秒后开始"
+                                    : "开始 · " + root.button-name + " · " + root.mode-name);
+                            color: root.band-danger ? Theme.on-danger : Theme.action-text;
+                            font-family: Theme.font;
+                            font-size: 20px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: Ui.clicker-arming
+                            ? "按 " + Ui.clicker-hotkey + " 或急停可取消"
+                            : (root.band-danger
+                                ? "按 " + Ui.clicker-hotkey + " 或急停可停止"
+                                : "点这里或按 " + Ui.clicker-hotkey + " 开始");
+                        color: root.band-danger ? Theme.on-danger : Theme.action-sub;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-body;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { }
+                // 外观按钮：与整块同属一个可点区域
+                Rectangle {
+                    horizontal-stretch: 0;
+                    width: 152px;
+                    height: 44px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: root.band-danger ? Theme.danger
+                        : Ui.clicker-arming ? Theme.warn : Theme.primary;
+                    background: root.band-danger ? Theme.danger
+                        : Ui.clicker-arming ? Theme.warn : Theme.primary;
+                    Text {
+                        text: root.band-danger ? "停止连点" : (Ui.clicker-arming ? "取消启动" : "开始连点");
+                        color: root.band-danger ? Theme.on-danger : Theme.on-primary;
+                        font-family: Theme.font;
+                        font-size: 16px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            action-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.trigger(); }
+            }
+            accessible-role: button;
+            accessible-label: root.band-danger ? "停止连点" : (Ui.clicker-arming ? "取消启动连点" : "开始连点");
+        }
+
+        // ── 统计行：数字放大，与上方标签列对齐 ──
+        Rectangle { vertical-stretch: 0; height: 4px; background: transparent; }
+        Rectangle {
+            vertical-stretch: 0;
+            height: 30px;
+            background: transparent;
+            RowCenter {
+                gap: 8px;
+                Text {
+                    text: "累计点击";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: Ui.clicker-count-text;
+                    color: Theme.text;
+                    font-family: Theme.mono;
+                    font-size: 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "次";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+                Rectangle { width: 18px; background: transparent; }
+                Text {
+                    text: "运行时间";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: Ui.clicker-elapsed-text;
+                    color: Theme.text;
+                    font-family: Theme.mono;
+                    font-size: 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                Text {
+                    text: Ui.custom-interval-error;
+                    color: Theme.error;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                    visible: Ui.custom-interval-error != "" && Ui.click-mode == 2;
+                }
+            }
+        }
+    }
+
+    out property <bool> band-danger: Ui.clicker-running;
+    out property <string> button-name: ["左键", "中键", "右键"][Ui.click-button];
+    out property <string> mode-name: ["高效", "极速", "自定义"][Ui.click-mode];
+
+    callback trigger();
+}

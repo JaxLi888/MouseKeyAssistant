@@ -1,0 +1,173 @@
+// 设置窗口：与主窗同一语言——标签左、控件右的单行设置，无卡片堆叠，按钮固定在右下。
+
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme, ChoiceItem, FlatButton, SettingRow, MutedText, RowCenter } from "theme.slint";
+import { Ui } from "state.slint";
+
+export component SettingsDialog inherits Rectangle {
+    background: #00000044;
+
+    // Esc 关闭（键盘用户与自动化都能用）
+    esc := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == "\u{1b}") { Ui.request("settings-close"); return accept; }
+            return reject;
+        }
+    }
+    TouchArea { }
+
+    Rectangle {
+        width: min(parent.width - 24px, 424px);
+        height: min(parent.height - 24px, 424px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.panel;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.line;
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                Text {
+                    text: "设置";
+                    color: Theme.text;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-title;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                MutedText { text: "保存后立即生效"; }
+            }
+
+            Rectangle { height: 1px; background: Theme.line; }
+
+            SettingRow {
+                label: "连点启停";
+                RowCenter {
+                    gap: 8px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    ComboBox {
+                        width: 150px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.hk-clicker;
+                        selected(value) => { Ui.request("hk-changed"); }
+                    }
+                }
+            }
+            SettingRow {
+                label: "录制启停";
+                RowCenter {
+                    gap: 8px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    ComboBox {
+                        width: 150px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.hk-record;
+                        selected(value) => { Ui.request("hk-changed"); }
+                    }
+                }
+            }
+            SettingRow {
+                label: "播放启停";
+                RowCenter {
+                    gap: 8px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    ComboBox {
+                        width: 150px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.hk-playback;
+                        selected(value) => { Ui.request("hk-changed"); }
+                    }
+                }
+            }
+            SettingRow {
+                label: "紧急停止";
+                RowCenter {
+                    gap: 8px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    ComboBox {
+                        width: 150px;
+                        model: Ui.hotkey-options;
+                        current-index <=> Ui.hk-emergency;
+                        selected(value) => { Ui.request("hk-changed"); }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.line; }
+
+            SettingRow {
+                label: "录制目标";
+                RowCenter {
+                    gap: 8px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    Text {
+                        text: Ui.settings-has-target ? Ui.settings-target-name : "未选择";
+                        color: Ui.settings-has-target ? Theme.text : Theme.muted;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        max-width: 190px;
+                    }
+                    FlatButton {
+                        text: "选择";
+                        clicked => { Ui.request("choose-target"); }
+                    }
+                }
+            }
+            SettingRow {
+                label: "界面主题";
+                RowCenter {
+                    gap: 4px;
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    ChoiceItem {
+                        text: "跟随系统";
+                        square: true;
+                        checked: Ui.settings-theme == 0;
+                        picked => { Ui.request("theme-0"); }
+                    }
+                    ChoiceItem {
+                        text: "浅色";
+                        square: true;
+                        checked: Ui.settings-theme == 1;
+                        picked => { Ui.request("theme-1"); }
+                    }
+                    ChoiceItem {
+                        text: "深色";
+                        square: true;
+                        checked: Ui.settings-theme == 2;
+                        picked => { Ui.request("theme-2"); }
+                    }
+                }
+            }
+
+            if Ui.settings-error != "" : Text {
+                text: Ui.settings-error;
+                color: Theme.error;
+                font-family: Theme.font;
+                font-size: Theme.fs-small;
+                wrap: word-wrap;
+            }
+
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+
+            HorizontalLayout {
+                spacing: 0px;
+                RowCenter {
+                    gap: 8px;
+                    MutedText { text: Ui.version-text; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    FlatButton { text: "恢复默认"; clicked => { Ui.request("settings-reset"); } }
+                    FlatButton { text: "取消"; clicked => { Ui.request("settings-close"); } }
+                    FlatButton { text: "保存"; primary: true; clicked => { Ui.request("settings-apply"); } }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,544 @@
+// 键鼠精灵 v0.6 视觉系统
+//
+// 布局语言：绿色顶栏导航 + 近白微绿内容面 + 细分隔线的设置行 + 一条淡黄主操作带。
+// 绿色只用于顶栏、选中态、主按钮这些短文本/非文本区域；大段正文与表格保持高对比的浅色面。
+// 主题：跟随系统 / 浅色 / 深色，深色由 Palette.color-scheme 驱动，std-widgets 一起切换。
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    in-out property <int> mode: 0;
+    in-out property <int> system-dark: 0;
+    out property <bool> dark: mode == 2 || (mode == 0 && system-dark == 1);
+
+    // ── 色板（浅 / 深）──
+    out property <color> bg: dark ? #121713 : #F5F7F4;
+    out property <color> panel: dark ? #171D18 : #FFFFFF;
+    out property <color> text: dark ? #E6EDE7 : #1B2A1E;
+    out property <color> muted: dark ? #9DAF9F : #5A6B5C;
+    out property <color> line: dark ? #2C3A2E : #DCE5DC;
+    // 顶栏
+    out property <color> header: dark ? #163A1D : #2E7D32;
+    out property <color> header-text: dark ? #E8F5E9 : #FFFFFF;
+    out property <color> header-active: dark ? #1E4C26 : #256B29;
+    // 主色（选中 / 主按钮）
+    out property <color> primary: dark ? #4E9A57 : #2E7D32;
+    out property <color> on-primary: dark ? #08150A : #FFFFFF;
+    out property <color> primary-hover: dark ? #5FAE68 : #276B2B;
+    out property <color> primary-press: dark ? #3E8447 : #1F5623;
+    out property <color> sel-bg: dark ? #1E3524 : #E6F4EA;
+    out property <color> sel-fg: dark ? #BFE3C4 : #1E5A24;
+    // 主操作带（淡黄）
+    out property <color> action-bg: dark ? #3A3115 : #FBF3CF;
+    out property <color> action-border: dark ? #5A4A1E : #E4D48A;
+    out property <color> action-text: dark ? #F7E9B0 : #4A3B00;
+    out property <color> action-sub: dark ? #D6C68A : #6B5A1E;
+    // 键帽
+    out property <color> keycap: dark ? #C8962E : #F2B233;
+    out property <color> keycap-text: dark ? #1A1200 : #2E1C00;
+    // 语义色
+    out property <color> danger: dark ? #7F2A22 : #B3261E;
+    out property <color> on-danger: dark ? #FFD9D4 : #FFFFFF;
+    out property <color> success: dark ? #6FCF7A : #2E7D32;
+    out property <color> running: dark ? #7AB4F5 : #1565C0;
+    out property <color> warn: dark ? #F2C879 : #8A5A00;
+    out property <color> warn-bg: dark ? #3A3115 : #FFF4D6;
+    out property <color> error: dark ? #F2A9A2 : #B3261E;
+    out property <color> error-bg: dark ? #3A1916 : #FDECEA;
+    out property <color> info-bg: dark ? #16324F : #EDF4ED;
+    // 面板细节
+    out property <color> field: dark ? #0E130F : #FFFFFF;
+    out property <color> row-alt: dark ? #1B231C : #FAFCFA;
+    out property <color> table-head: dark ? #1F2A20 : #F1F5F0;
+    out property <color> quiet: dark ? #232C24 : #EDF1ED;
+    out property <color> quiet-hover: dark ? #2A352B : #E4EBE4;
+
+    // ── 尺寸与字体 ──
+    out property <length> header-h: 44px;
+    out property <length> footer-h: 38px;
+    out property <length> row-h: 44px;
+    out property <length> ctrl-h: 30px;
+    out property <length> action-h: 96px;
+    out property <length> radius: 4px;
+    out property <string> font: "Microsoft YaHei UI";
+    out property <string> mono: "Consolas";
+    out property <length> fs-title: 16px;
+    out property <length> fs-body: 14px;
+    out property <length> fs-small: 12px;
+
+    public function capture_system() {
+        system-dark = Palette.color-scheme == ColorScheme.dark ? 1 : 0;
+    }
+
+    public function apply(m: int) {
+        mode = m;
+        if (m == 1) {
+            Palette.color-scheme = ColorScheme.light;
+        } else if (m == 2) {
+            Palette.color-scheme = ColorScheme.dark;
+        } else {
+            Palette.color-scheme = system-dark == 1 ? ColorScheme.dark : ColorScheme.light;
+        }
+    }
+}
+
+// ───────────────── 顶栏导航页签 ─────────────────
+
+/// 顶栏页签：图标 + 文字。选中 = 更深的绿块 + 底部黄线 + 加粗。
+export component NavTab inherits Rectangle {
+    in property <string> title;
+    in property <bool> active: false;
+    in property <bool> clicker-icon: false;
+    in property <bool> recorder-icon: false;
+    horizontal-stretch: 1;
+    min-width: 150px;
+    vertical-stretch: 0;
+    height: Theme.header-h;
+    background: active ? Theme.header-active : transparent;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 7px;
+        alignment: center;
+        // 连点图标：鼠标轮廓 + 一道点击短线（外层负责垂直居中）
+        if clicker-icon : Rectangle {
+            width: 16px;
+            vertical-stretch: 1;
+            background: transparent;
+            Rectangle {
+                y: (parent.height - 16px) / 2;
+                width: 16px;
+                height: 16px;
+                background: transparent;
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: 10px;
+                    height: 16px;
+                    border-radius: 5px;
+                    border-width: 2px;
+                    border-color: Theme.header-text;
+                    background: transparent;
+                }
+                Rectangle { x: 4px; y: 2px; width: 2px; height: 5px; border-radius: 1px; background: Theme.header-text; }
+            }
+        }
+        // 录制图标：方框 + 中间实心点（外层负责垂直居中）
+        if recorder-icon : Rectangle {
+            width: 15px;
+            vertical-stretch: 1;
+            background: transparent;
+            Rectangle {
+                y: (parent.height - 15px) / 2;
+                width: 15px;
+                height: 15px;
+                background: transparent;
+                Rectangle {
+                    x: 0px;
+                    y: 2px;
+                    width: 15px;
+                    height: 11px;
+                    border-radius: 3px;
+                    border-width: 1.5px;
+                    border-color: Theme.header-text;
+                    background: transparent;
+                }
+                Rectangle { x: 6px; y: 6px; width: 3.5px; height: 3.5px; border-radius: 2px; background: Theme.header-text; }
+            }
+        }
+        // 选中标记：黄点跟随当前页签
+        if active : Rectangle {
+            width: 7px;
+            vertical-stretch: 1;
+            background: transparent;
+            Rectangle {
+                y: (parent.height - 7px) / 2;
+                width: 7px;
+                height: 7px;
+                border-radius: 4px;
+                background: Theme.keycap;
+            }
+        }
+        Text {
+            text: root.title;
+            color: root.active ? #FFFFFF : #D3E6D6;
+            font-family: Theme.font;
+            font-size: 15px;
+            font-weight: root.active ? 700 : 400;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.picked(); }
+    }
+    accessible-role: tab;
+    accessible-label: root.title;
+    callback picked();
+}
+
+// ───────────────── 通用控件 ─────────────────
+
+/// 工具栏扁平按钮：白底、1px 边、无圆角卡片感。
+export component FlatButton inherits Rectangle {
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    in property <string> text;
+    in-out property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> ghost: false;
+    in property <bool> bare: false;
+    height: Theme.ctrl-h;
+    border-radius: Theme.radius;
+    border-width: bare ? 0px : 1px;
+    border-color: (focus.has-focus) ? Theme.primary
+        : ghost ? #FFFFFF66
+        : bare ? transparent
+        : (primary || danger) ? transparent : Theme.line;
+    background: !enabled ? (bare ? transparent : Theme.quiet)
+        : ghost ? (touch.has-hover ? #FFFFFF22 : transparent)
+        : bare ? (touch.pressed ? Theme.quiet : (touch.has-hover ? Theme.quiet-hover : transparent))
+        : primary ? (touch.pressed ? Theme.primary-press : (touch.has-hover ? Theme.primary-hover : Theme.primary))
+        : danger ? (touch.pressed ? Theme.primary-press : Theme.danger)
+        : (touch.pressed ? Theme.quiet : (touch.has-hover ? Theme.quiet-hover : Theme.panel));
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (!enabled) { return reject; }
+            if (event.text == " " || event.text == "\n") { clicked(); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.muted
+                : root.ghost ? Theme.header-text
+                : root.bare && root.danger ? Theme.danger
+                : (root.primary || root.danger) ? Theme.on-primary : Theme.text;
+            font-family: Theme.font;
+            font-size: Theme.fs-small;
+            font-weight: (root.primary || root.danger) ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    callback clicked();
+}
+
+/// 设置行：左标签固定列宽，右侧内容槽。页面里所有参数行都用它对齐。
+export component SettingRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> value-text;
+    in property <length> label-width: 88px;
+    vertical-stretch: 0;
+    height: Theme.row-h;
+    background: transparent;
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            width: root.label-width;
+            text: root.label;
+            color: Theme.text;
+            font-family: Theme.font;
+            font-size: Theme.fs-body;
+            vertical-alignment: center;
+        }
+        // @children 直接跟在标签后，控件从固定列开始排
+        @children
+        Text {
+            text: root.hint;
+            visible: root.hint != "";
+            color: Theme.muted;
+            font-family: Theme.font;
+            font-size: Theme.fs-small;
+            vertical-alignment: center;
+        }
+        // 右侧当前生效值：分隔内容与右值，保证右值贴行尾
+        Rectangle { horizontal-stretch: 1; background: transparent; }
+        Text {
+            text: root.value-text;
+            visible: root.value-text != "";
+            color: Theme.sel-fg;
+            font-family: Theme.font;
+            font-size: Theme.fs-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// 行内垂直居中容器：把一组控件在整行高度里居中，
+/// 避免固定高度控件被布局顶到行首（Slint 水平布局默认顶对齐）。
+export component RowCenter inherits Rectangle {
+    in property <length> gap: 8px;
+    /// 内容靠右排（设置类页面用），默认靠左
+    in property <bool> align-end: false;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: transparent;
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            vertical-stretch: 0;
+            spacing: root.gap;
+            @children
+        }
+    }
+}
+
+/// 顶栏右侧动作（“设置”这类）：与页签同高、文字居中，视觉上属于同一条导航带。
+export component HeaderAction inherits Rectangle {
+    in property <string> text;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    width: 78px;
+    height: Theme.header-h;
+    background: touch.has-hover ? #FFFFFF26 : transparent;
+    Text {
+        text: root.text;
+        color: Theme.header-text;
+        font-family: Theme.font;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    callback clicked();
+}
+
+/// 单选/多选项的小标记（实心圆点或方块），配合文字使用。
+export component RadioMark inherits Rectangle {
+    in property <bool> checked: false;
+    in property <bool> square: false;
+    width: 14px;
+    height: 14px;
+    border-radius: square ? 3px : 7px;
+    border-width: 1.5px;
+    border-color: checked ? Theme.primary : Theme.muted;
+    background: Theme.field;
+    if checked : Rectangle {
+        x: square ? 3px : 3.5px;
+        y: square ? 3px : 3.5px;
+        width: square ? 8px : 7px;
+        height: square ? 8px : 7px;
+        border-radius: square ? 1px : 4px;
+        background: Theme.primary;
+    }
+}
+
+/// 可点选项：标记 + 文案，整块可点，单独一个焦点位置。
+export component ChoiceItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked: false;
+    in property <bool> square: false;
+    in-out property <bool> enabled: true;
+    in property <bool> wide: false;
+    horizontal-stretch: wide ? 1 : 0;
+    vertical-stretch: 0;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: checked ? Theme.sel-bg : transparent;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.primary;
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (!enabled) { return reject; }
+            if (event.text == " " || event.text == "\n") { picked(); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 7px;
+        alignment: center;
+        // 标记外层负责垂直居中，避免圆点/方块被布局顶到行首
+        Rectangle {
+            width: 14px;
+            vertical-stretch: 1;
+            background: transparent;
+            RadioMark {
+                y: (parent.height - 14px) / 2;
+                checked: root.checked;
+                square: root.square;
+            }
+        }
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.muted : (root.checked ? Theme.sel-fg : Theme.text);
+            font-family: Theme.font;
+            font-size: Theme.fs-body;
+            font-weight: root.checked ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.picked(); }
+    }
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    callback picked();
+}
+
+/// 键帽：主操作带与底栏显示热键。
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <bool> big: false;
+    /// 与同排按钮等高（底栏用），保证上下边缘对齐
+    in property <bool> tall: false;
+    /// 显式指定高度（0 = 用默认规则），用于和同行按钮齐平
+    in property <length> cap-h: 0px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    height: cap-h > 0px ? cap-h : ((big || tall) ? 30px : 22px);
+    min-width: tall ? 84px : (big ? 54px : 40px);
+    border-radius: 4px;
+    background: Theme.keycap;
+    HorizontalLayout {
+        padding-left: big ? 10px : 7px;
+        padding-right: big ? 10px : 7px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: Theme.keycap-text;
+            font-family: Theme.mono;
+            font-size: big ? 16px : 12px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+/// 底栏状态点（永远配文字，不只靠颜色）。
+export component StatusDot inherits Rectangle {
+    in property <color> dot: Theme.success;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: dot;
+}
+
+/// 行内提示条：不加圆角卡片，只做一条带细边的浅底。
+export component NoticeLine inherits Rectangle {
+    in property <string> text;
+    in property <int> level: 0;
+    in property <bool> hidden-by-user: false;
+    visible: text != "" && !hidden-by-user;
+    height: self.visible ? 30px : 0px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: level == 2 ? Theme.error : (level == 1 ? Theme.warn : Theme.line);
+    background: level == 2 ? Theme.error-bg : (level == 1 ? Theme.warn-bg : Theme.info-bg);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: level == 2 ? "!" : (level == 1 ? "!" : "i");
+            color: level == 2 ? Theme.error : (level == 1 ? Theme.warn : Theme.sel-fg);
+            font-family: Theme.mono;
+            font-size: 12px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: level == 2 ? Theme.error : (level == 1 ? Theme.warn : Theme.sel-fg);
+            font-family: Theme.font;
+            font-size: Theme.fs-small;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.dismissed(); }
+    }
+    callback dismissed();
+}
+
+/// 细进度条。
+export component ThinProgress inherits Rectangle {
+    in property <float> value: 0;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.quiet;
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * Math.max(0.0, Math.min(1.0, root.value));
+        border-radius: 3px;
+        background: Theme.primary;
+    }
+}
+
+/// 输入框外框（把 LineEdit 放进统一尺寸的槽里）。
+export component FieldBox inherits Rectangle {
+    in property <length> box-width: 96px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    width: box-width;
+    height: 28px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.field;
+    @children
+}
+
+/// 辅助说明文字。
+export component MutedText inherits Text {
+    color: Theme.muted;
+    font-family: Theme.font;
+    font-size: Theme.fs-small;
+    vertical-alignment: center;
+}
+
+/// 分割线（列表行、分组之间）。
+export component RowSeparator inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}
+
+/// 应用图标（顶栏左侧，小尺寸）。
+export component AppIcon inherits Rectangle {
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    width: 16px;
+    height: 16px;
+    background: transparent;
+    Rectangle {
+        x: 2px;
+        y: 1px;
+        width: 9px;
+        height: 14px;
+        border-radius: 4.5px;
+        border-width: 1.5px;
+        border-color: Theme.header-text;
+        background: transparent;
+    }
+    Rectangle { x: 11px; y: 1px; width: 1.5px; height: 5px; background: Theme.header-text; }
+    Rectangle { x: 14px; y: 5px; width: 1.5px; height: 4px; background: Theme.header-text; }
+}

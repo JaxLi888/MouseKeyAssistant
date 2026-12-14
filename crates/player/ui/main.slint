@@ -1,0 +1,324 @@
+// 独立播放器（v0.5 紧凑布局）：摘要与操作紧邻，主操作随状态变化，急停独立常驻。
+
+import { Palette } from "std-widgets.slint";
+
+export global PlayerUi {
+    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // 配色（与主程序同一套色板；播放器不依赖主程序代码）
+    out property <color> bg: dark ? #111827 : #F5F7FA;
+    out property <color> panel: dark ? #1F2937 : #FFFFFF;
+    out property <color> text: dark ? #F3F4F6 : #182230;
+    out property <color> muted: dark ? #B5C0D0 : #526078;
+    out property <color> line: dark ? #3B485C : #DDE3EC;
+    out property <color> primary: dark ? #60A5FA : #2563EB;
+    out property <color> on-primary: dark ? #0B172A : #FFFFFF;
+    out property <color> primary-hover: dark ? #93C5FD : #1D4ED8;
+    out property <color> primary-press: dark ? #DBEAFE : #1E40AF;
+    out property <color> quiet: dark ? #2A3441 : #EDF0F5;
+    out property <color> sel-bg: dark ? #19365B : #EFF6FF;
+    out property <color> sel-fg: dark ? #BFDBFE : #1D4ED8;
+    out property <color> success: dark ? #86EFAC : #15803D;
+    out property <color> warn: dark ? #FCD34D : #92400E;
+    out property <color> warn-bg: dark ? #3A2E12 : #FEF6E7;
+    out property <color> error: dark ? #FCA5A5 : #B91C1C;
+    out property <color> error-bg: dark ? #3F1D1D : #FDECEA;
+    out property <color> info-bg: dark ? #16324F : #EFF6FF;
+    out property <color> rec: dark ? #F87171 : #DC2626;
+    out property <string> font: "Microsoft YaHei UI";
+    out property <string> mono: "Consolas";
+
+    // 状态
+    in-out property <string> title-text: "宏回放播放器";
+    in-out property <string> summary-text: "";
+    in-out property <string> phase-text: "就绪";
+    in-out property <int> phase-level: 0;              // 0 就绪 1 运行 2 提醒 3 错误
+    in-out property <string> hint-text: "";
+    in-out property <string> target-text: "未选择";
+    in-out property <bool> has-target: false;
+    in-out property <bool> target-locked: false;
+    in-out property <string> target-action-label: "选择窗口";
+    in-out property <bool> target-action-enabled: true;
+    in-out property <string> main-label: "开始播放";
+    in-out property <bool> main-enabled: false;
+    in-out property <bool> main-primary: true;
+    in-out property <bool> main-danger: false;
+    in-out property <bool> progress-visible: false;
+    in-out property <float> progress: 0.0;
+    in-out property <string> progress-text: "";
+    in-out property <string> notice: "";
+    in-out property <int> notice-level: 0;
+    in-out property <string> play-hotkey-text: "未注册";
+    in-out property <string> stop-hotkey-text: "未注册";
+    in-out property <string> emergency-label: "急停";
+    in-out property <bool> emergency-enabled: true;
+    in-out property <string> armed-text: "";
+    in-out property <string> version-text: "";
+    in-out property <string> license-text: "Powered by Slint · https://slint.dev";
+
+    callback request(action: string);
+}
+
+component PButton inherits Rectangle {
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> large: false;
+    in-out property <bool> enabled: true;
+    callback clicked();
+
+    height: large ? 42px : 32px;
+    border-radius: 7px;
+    background: !enabled ? PlayerUi.quiet
+        : danger ? (touch.pressed ? (PlayerUi.dark ? #7F1D1D : #991B1B) : (PlayerUi.dark ? #B91C1C : #DC2626))
+        : primary ? (touch.pressed ? PlayerUi.primary-press : (touch.has-hover ? PlayerUi.primary-hover : PlayerUi.primary))
+        : (touch.pressed ? PlayerUi.quiet : PlayerUi.panel);
+    border-width: (primary || danger) ? 0px : 1px;
+    border-color: PlayerUi.line;
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (!enabled) { return reject; }
+            if (event.text == " " || event.text == "\n") { clicked(); return accept; }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: !root.enabled ? PlayerUi.muted
+                : (root.primary || root.danger) ? PlayerUi.on-primary : PlayerUi.text;
+            font-family: PlayerUi.font;
+            font-size: 14px;
+            font-weight: (root.primary || root.danger) ? 600 : 400;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+}
+
+export component PlayerWindow inherits Window {
+    title: "键鼠精灵 · 独立播放器";
+    // 标题栏 / 任务栏图标（编译进播放器，导出的 EXE 也带着）
+    icon: @image-url("../../../assets/icon-256.png");
+    min-width: 420px;
+    min-height: 260px;
+    default-font-family: PlayerUi.font;
+    background: PlayerUi.bg;
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+
+        // 标题 + 状态词
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: PlayerUi.title-text;
+                color: PlayerUi.text;
+                font-family: PlayerUi.font;
+                font-size: 16px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Rectangle { }
+            Rectangle {
+                horizontal-stretch: 0;
+                height: 22px;
+                border-radius: 11px;
+                background: PlayerUi.phase-level == 3 ? PlayerUi.error-bg
+                    : PlayerUi.phase-level == 2 ? PlayerUi.warn-bg
+                    : PlayerUi.phase-level == 1 ? PlayerUi.sel-bg
+                    : PlayerUi.quiet;
+                border-width: 1px;
+                border-color: PlayerUi.phase-level == 3 ? PlayerUi.error
+                    : PlayerUi.phase-level == 2 ? PlayerUi.warn
+                    : PlayerUi.phase-level == 1 ? PlayerUi.sel-fg
+                    : PlayerUi.line;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    alignment: center;
+                    Text {
+                        text: PlayerUi.phase-text;
+                        color: PlayerUi.phase-level == 3 ? PlayerUi.error
+                            : PlayerUi.phase-level == 2 ? PlayerUi.warn
+                            : PlayerUi.phase-level == 1 ? PlayerUi.sel-fg
+                            : PlayerUi.muted;
+                        font-family: PlayerUi.font;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                }
+            }
+        }
+
+        // 摘要
+        Text {
+            text: PlayerUi.summary-text;
+            color: PlayerUi.muted;
+            font-family: PlayerUi.font;
+            font-size: 12px;
+            overflow: elide;
+        }
+
+        // 目标窗口
+        Rectangle {
+            height: 38px;
+            border-radius: 8px;
+            background: PlayerUi.panel;
+            border-width: 1px;
+            border-color: PlayerUi.line;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "目标窗口";
+                    color: PlayerUi.muted;
+                    font-family: PlayerUi.font;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: PlayerUi.target-text;
+                    color: PlayerUi.has-target ? PlayerUi.text : PlayerUi.muted;
+                    font-family: PlayerUi.font;
+                    font-size: 13px;
+                    font-weight: PlayerUi.has-target ? 600 : 400;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle { }
+                Text {
+                    text: PlayerUi.target-locked ? "已锁定" : "";
+                    visible: PlayerUi.target-locked;
+                    color: PlayerUi.muted;
+                    font-family: PlayerUi.font;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                PButton {
+                    text: PlayerUi.target-action-label;
+                    enabled: PlayerUi.target-action-enabled;
+                    clicked => { PlayerUi.request("choose-target"); }
+                }
+            }
+        }
+
+        // 倒计时 / 进度
+        if PlayerUi.armed-text != "" : Text {
+            text: PlayerUi.armed-text;
+            color: PlayerUi.sel-fg;
+            font-family: PlayerUi.font;
+            font-size: 13px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if PlayerUi.progress-visible : VerticalLayout {
+            spacing: 4px;
+            Rectangle {
+                height: 8px;
+                border-radius: 4px;
+                background: PlayerUi.quiet;
+                Rectangle {
+                    x: 0;
+                    y: 0;
+                    height: parent.height;
+                    width: parent.width * Math.max(0.0, Math.min(1.0, PlayerUi.progress));
+                    border-radius: 4px;
+                    background: PlayerUi.primary;
+                }
+            }
+            Text {
+                text: PlayerUi.progress-text;
+                color: PlayerUi.muted;
+                font-family: PlayerUi.mono;
+                font-size: 12px;
+                horizontal-alignment: right;
+            }
+        }
+
+        // 提示
+        Rectangle {
+            visible: PlayerUi.notice != "";
+            height: PlayerUi.notice != "" ? 34px : 0px;
+            border-radius: 6px;
+            background: PlayerUi.notice-level == 2 ? PlayerUi.error-bg
+                : PlayerUi.notice-level == 1 ? PlayerUi.warn-bg : PlayerUi.info-bg;
+            border-width: 1px;
+            border-color: PlayerUi.notice-level == 2 ? PlayerUi.error
+                : PlayerUi.notice-level == 1 ? PlayerUi.warn : PlayerUi.sel-fg;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: PlayerUi.notice;
+                    color: PlayerUi.notice-level == 2 ? PlayerUi.error
+                        : PlayerUi.notice-level == 1 ? PlayerUi.warn : PlayerUi.sel-fg;
+                    font-family: PlayerUi.font;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // 空白提示（未选目标等）
+        Text {
+            text: PlayerUi.hint-text;
+            visible: PlayerUi.hint-text != "";
+            color: PlayerUi.muted;
+            font-family: PlayerUi.font;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+
+        Rectangle { }
+
+        // 主操作 + 独立急停
+        HorizontalLayout {
+            spacing: 10px;
+            PButton {
+                horizontal-stretch: 1;
+                large: true;
+                text: PlayerUi.main-label;
+                primary: PlayerUi.main-primary;
+                danger: PlayerUi.main-danger;
+                enabled: PlayerUi.main-enabled;
+                clicked => { PlayerUi.request("main-action"); }
+            }
+            PButton {
+                large: true;
+                danger: true;
+                text: PlayerUi.emergency-label;
+                enabled: PlayerUi.emergency-enabled;
+                clicked => { PlayerUi.request("emergency"); }
+            }
+        }
+
+        // 署名与版本
+        Text {
+            text: PlayerUi.version-text + " · " + PlayerUi.license-text;
+            color: PlayerUi.muted;
+            font-family: PlayerUi.font;
+            font-size: 11px;
+            horizontal-alignment: right;
+        }
+    }
+}

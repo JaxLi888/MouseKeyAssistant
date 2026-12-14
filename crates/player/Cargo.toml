@@ -1,0 +1,19 @@
+[package]
+name = "mka-player"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵独立回放播放器"
+
+[dependencies]
+mka-core.workspace = true
+mka-format.workspace = true
+mka-win.workspace = true
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+

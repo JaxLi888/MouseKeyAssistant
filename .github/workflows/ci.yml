@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  check:
+    name: 构建与测试（Windows x64）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: 缓存 Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: 格式检查
+        run: cargo fmt --all -- --check
+
+      - name: Clippy（零告警）
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: 单元测试
+        run: cargo test --workspace
+
+      - name: 构建播放器模板
+        run: cargo build -p mka-player --release --locked
+
+      - name: 嵌入模板构建主程序
+        shell: pwsh
+        run: |
+          $player = "target\release\mka-player.exe"
+          if (-not (Test-Path $player)) { throw "找不到播放器模板：$player" }
+          $env:MKA_PLAYER_TEMPLATE = (Resolve-Path $player).Path
+          $env:MKA_PLAYER_TEMPLATE_REQUIRED = '1'
+          cargo build -p mka-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw '主程序构建失败' }
+
+      - name: 写入图标并校验产物
+        shell: pwsh
+        run: |
+          $exe = "target\release\mka-app.exe"
+          pwsh -NoProfile -File .\tools\set-icon.ps1 -Exe $exe
+          if ($LASTEXITCODE -ne 0) { throw '写入图标失败' }
+          $size = (Get-Item $exe).Length
+          Write-Host ("产物：{0}（{1:N0} 字节）" -f $exe, $size)
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: MouseKeyAssistant-windows-x64
+          path: target/release/mka-app.exe
+          if-no-files-found: error

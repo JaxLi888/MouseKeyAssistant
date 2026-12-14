@@ -1,0 +1,14 @@
+[package]
+name = "mka-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵核心状态机、计时、连点、录制会话与回放"
+
+[dependencies]
+mka-format.workspace = true
+thiserror.workspace = true
+
+[features]
+default = []

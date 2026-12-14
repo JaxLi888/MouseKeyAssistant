@@ -1,0 +1,336 @@
+component GroupDivider inherits Rectangle {
+    horizontal-stretch: 0;
+    width: 1px;
+    height: 18px;
+    background: Theme.line;
+}
+
+component SingleProgress inherits Rectangle {
+    in property <float> value: 0;
+    horizontal-stretch: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.quiet;
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * Math.max(0.0, Math.min(1.0, root.value));
+        border-radius: 3px;
+        background: Theme.primary;
+    }
+}
+
+// 键鼠录制页（自上而下，只有表格随窗口伸缩）
+//
+// 结构：工具栏条 34 → 间距 6 → 文件/目标行 26 → 间距 6 → [提示条由外层提供] →
+//       表格（弹性）→ 间距 6 → 参数条 34 → [进度 20，仅播放] → 下边距 8
+
+import { LineEdit, ListView, CheckBox } from "std-widgets.slint";
+import { Theme, FlatButton, ChoiceItem, MutedText, RowSeparator, RowCenter } from "theme.slint";
+import { Ui } from "state.slint";
+
+export component RecorderPage inherits Rectangle {
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: transparent;
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 0px;
+
+        // ── 工具栏：不再套卡片，控件按组直接落在页面内容面 ──
+        Rectangle {
+            vertical-stretch: 0;
+            height: 36px;
+            background: transparent;
+            RowCenter {
+                gap: 6px;
+                FlatButton { text: "打开"; enabled: !Ui.busy; clicked => { Ui.request("open-file"); } }
+                FlatButton { text: "保存"; enabled: Ui.has-document && !Ui.busy; clicked => { Ui.request("save-file"); } }
+                FlatButton { text: "另存为"; enabled: Ui.has-document && !Ui.busy; clicked => { Ui.request("save-as"); } }
+                GroupDivider { }
+                // 录制中：闪烁红点（替代原来的独立悬浮窗）
+                if Ui.recording : Text {
+                    text: "●";
+                    color: Ui.record-blink ? Theme.danger : #00000000;
+                    font-family: Theme.font;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                FlatButton {
+                    text: Ui.record-button-label + "  " + Ui.hk-record-text;
+                    enabled: !Ui.busy || Ui.recording;
+                    danger: Ui.recording;
+                    clicked => { if (Ui.recording) { Ui.request("stop-record"); } else { Ui.request("start-record"); } }
+                }
+                FlatButton {
+                    text: Ui.playback-button-label + "  " + Ui.hk-playback-text;
+                    enabled: (Ui.can-play && !Ui.busy) || Ui.playing;
+                    primary: !Ui.playing && Ui.can-play;
+                    danger: Ui.playing;
+                    clicked => { if (Ui.playing) { Ui.request("stop-task"); } else { Ui.request("start-play"); } }
+                }
+                GroupDivider { }
+                Rectangle { }
+                FlatButton {
+                    text: "编译";
+                    enabled: Ui.has-document && !Ui.busy && Ui.export-enabled;
+                    clicked => { Ui.request("open-export"); }
+                }
+                if Ui.has-document && !Ui.export-enabled : MutedText {
+                    text: "（编译需发布版构建）";
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 0; height: 8px; background: transparent; }
+
+        // ── 文件 + 目标 一行 ──
+        Rectangle {
+            vertical-stretch: 0;
+            height: 28px;
+            RowCenter {
+                gap: 8px;
+                Text {
+                    text: Ui.file-name + (Ui.dirty ? " *" : "");
+                    color: Theme.text;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-body;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    max-width: 260px;
+                }
+                Text {
+                    text: Ui.has-document ? "· " + Ui.doc-summary-text : "· 空文档";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle { }
+                Text {
+                    text: "目标";
+                    color: Theme.muted;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: Ui.target-name;
+                    color: Ui.target-invalid ? Theme.warn : (Ui.has-target ? Theme.text : Theme.muted);
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    font-weight: Ui.has-target ? 600 : 400;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    max-width: 200px;
+                }
+                FlatButton {
+                    text: Ui.has-target ? "更换" : "选择";
+                    bare: true;
+                    enabled: !Ui.busy;
+                    clicked => { Ui.request("choose-target"); }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 0; height: 8px; background: transparent; }
+
+        // ── 表格（唯一伸缩项；外框轻，内部不再叠卡片）──
+        Rectangle {
+            horizontal-stretch: 1;
+            vertical-stretch: 0;
+            // 播放时多出一行进度（20px），表格要相应让出高度，否则进度条会被底栏压住
+            height: Math.max(120px, parent.height - (Ui.playing ? 172px : 152px));
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: 2px;
+            VerticalLayout {
+                Rectangle {
+                    height: 26px;
+                    background: Theme.table-head;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+                        Text { width: 44px; text: "序号"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                        Text { width: 96px; text: "相对时间"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                        Text { width: 104px; text: "操作"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                        Text { text: "详情"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                    }
+                }
+                Rectangle {
+                    VerticalLayout {
+                        ListView {
+                            for row[idx] in Ui.rows : Rectangle {
+                                height: 24px;
+                                background: Math.mod(idx, 2) == 1 ? Theme.row-alt : transparent;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    Text { width: 44px; text: row.idx; color: Theme.muted; font-family: Theme.mono; font-size: Theme.fs-small; vertical-alignment: center; }
+                                    Text { width: 96px; text: row.time; color: Theme.text; font-family: Theme.mono; font-size: Theme.fs-small; vertical-alignment: center; }
+                                    Text { width: 104px; text: row.action; color: Theme.text; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                                    Text { text: row.detail; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                    if !Ui.has-document : VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: Ui.first-action-hint;
+                            color: Theme.muted;
+                            font-family: Theme.font;
+                            font-size: Theme.fs-body;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 0; height: 8px; background: transparent; }
+
+        // ── 参数条：一条连续的工具设置行，不另套圆角卡片 ──
+        Rectangle {
+            vertical-stretch: 0;
+            height: 40px;
+            background: transparent;
+            RowCenter {
+                gap: 6px;
+                Text { text: "倍率"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                for label[idx] in ["0.5", "1", "2", "100"] : ChoiceItem {
+                    text: label + "×";
+                    square: true;
+                    checked: Ui.speed-preset == idx;
+                    enabled: !Ui.playing && !Ui.recording;
+                    picked => { Ui.request("pick-speed-" + idx); }
+                }
+                ChoiceItem {
+                    text: "自定义";
+                    square: true;
+                    checked: Ui.speed-preset == 4;
+                    enabled: !Ui.playing && !Ui.recording;
+                    picked => { Ui.request("pick-speed-4"); }
+                }
+                Rectangle {
+                    horizontal-stretch: 0;
+                    width: 46px;
+                    height: 28px;
+                    border-radius: Theme.radius;
+                    border-width: 1px;
+                    border-color: Ui.speed-preset == 4 ? Theme.primary : Theme.line;
+                    background: Theme.field;
+                    LineEdit {
+                        x: 5px;
+                        y: 1px;
+                        width: parent.width - 10px;
+                        height: 26px;
+                        text <=> Ui.custom-speed-text;
+                        enabled: Ui.speed-preset == 4 && !Ui.playing && !Ui.recording;
+                        accepted => { Ui.request("pick-speed-4"); }
+                        edited(text) => {
+                            Ui.custom-speed-text = text;
+                            Ui.request("pick-speed-4");
+                        }
+                    }
+                }
+                Rectangle { }
+                CheckBox {
+                    text: "循环";
+                    checked: Ui.loop-enabled;
+                    enabled: !Ui.playing && !Ui.recording;
+                    toggled => { Ui.request("toggle-loop"); }
+                }
+                Text { text: "共"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                Rectangle {
+                    horizontal-stretch: 0;
+                    width: 48px;
+                    height: 28px;
+                    border-radius: Theme.radius;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.field;
+                    LineEdit {
+                        x: 5px;
+                        y: 1px;
+                        width: parent.width - 10px;
+                        height: 26px;
+                        text <=> Ui.play-count-text;
+                        enabled: Ui.loop-enabled && !Ui.infinite && !Ui.playing && !Ui.recording;
+                        accepted => { Ui.request("set-count|" + self.text); }
+                        // 空串不向下传：否则控件被禁用/初始化时会清掉显示值
+                        edited(text) => {
+                            if (text != "") {
+                                Ui.play-count-text = text;
+                                Ui.request("set-count|" + text);
+                            }
+                        }
+                    }
+                }
+                Text { text: "次"; color: Theme.muted; font-family: Theme.font; font-size: Theme.fs-small; vertical-alignment: center; }
+                CheckBox {
+                    text: "无限";
+                    checked: Ui.infinite;
+                    enabled: Ui.loop-enabled && !Ui.playing && !Ui.recording;
+                    toggled => { Ui.request("toggle-infinite"); }
+                }
+                if Ui.speed-error != "" : Text {
+                    text: Ui.speed-error;
+                    color: Theme.error;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+                if Ui.count-error != "" : Text {
+                    text: Ui.count-error;
+                    color: Theme.error;
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // ── 进度（仅播放中，插入在参数条之后、底栏之前）──
+        if Ui.playing : Rectangle {
+            vertical-stretch: 0;
+            height: 20px;
+            background: transparent;
+            HorizontalLayout {
+                spacing: 10px;
+                padding-top: 6px;
+                Text {
+                    text: Ui.progress-text;
+                    color: Theme.text;
+                    font-family: Theme.mono;
+                    font-size: Theme.fs-small;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                SingleProgress { value: Ui.round-progress; }
+                Text {
+                    text: Math.round(Ui.round-progress * 100) + "%";
+                    color: Theme.muted;
+                    font-family: Theme.mono;
+                    font-size: Theme.fs-small;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

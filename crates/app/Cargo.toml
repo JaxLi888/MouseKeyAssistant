@@ -1,0 +1,31 @@
+[package]
+name = "mka-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵主程序"
+
+[dependencies]
+mka-core.workspace = true
+mka-format.workspace = true
+mka-win.workspace = true
+mka-export.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+tracing.workspace = true
+rfd.workspace = true
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[features]
+default = []
+recorder = []
+# 仅自动化验收：把 mka-win 的测试旁路编进来（正式发布不启用）
+test-hooks = ["mka-win/test-hooks"]
+

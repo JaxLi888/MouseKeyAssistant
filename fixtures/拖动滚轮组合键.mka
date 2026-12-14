@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "拖动滚轮组合键",
+  "duration_us": 2000000,
+  "client": {"width_px": 800, "height_px": 600, "dpi": 96},
+  "desktop": {"x": 0, "y": 0, "width_px": 1920, "height_px": 1080},
+  "events": [
+    {"t_us": 0, "kind": "move", "x": 100, "y": 100},
+    {"t_us": 50000, "kind": "button_down", "button": "left", "x": 100, "y": 100},
+    {"t_us": 100000, "kind": "move", "x": 140, "y": 120},
+    {"t_us": 150000, "kind": "move", "x": 200, "y": 160},
+    {"t_us": 200000, "kind": "button_up", "button": "left", "x": 200, "y": 160},
+    {"t_us": 300000, "kind": "wheel", "axis": "vertical", "delta": 120, "x": 200, "y": 160},
+    {"t_us": 400000, "kind": "wheel", "axis": "horizontal", "delta": -120, "x": 200, "y": 160},
+    {"t_us": 500000, "kind": "key_down", "scan_code": 29, "extended": false, "repeat": false},
+    {"t_us": 560000, "kind": "key_down", "scan_code": 30, "extended": false, "repeat": false},
+    {"t_us": 620000, "kind": "key_up", "scan_code": 30, "extended": false},
+    {"t_us": 640000, "kind": "key_up", "scan_code": 29, "extended": false},
+    {"t_us": 900000, "kind": "button_down", "button": "right", "x": 400, "y": 300},
+    {"t_us": 1800000, "kind": "button_up", "button": "right", "x": 400, "y": 300}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "时间逆序",
+  "duration_us": 1000000,
+  "client": {"width_px": 800, "height_px": 600, "dpi": 96},
+  "desktop": {"x": 0, "y": 0, "width_px": 1920, "height_px": 1080},
+  "events": [
+    {"t_us": 300000, "kind": "move", "x": 10, "y": 10},
+    {"t_us": 100000, "kind": "move", "x": 20, "y": 20}
+  ]
+}

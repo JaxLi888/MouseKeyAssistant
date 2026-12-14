@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "按下未释放",
+  "duration_us": 500000,
+  "client": {"width_px": 800, "height_px": 600, "dpi": 96},
+  "desktop": {"x": 0, "y": 0, "width_px": 1920, "height_px": 1080},
+  "events": [
+    {"t_us": 10000, "kind": "button_down", "button": "left", "x": 50, "y": 50}
+  ]
+}

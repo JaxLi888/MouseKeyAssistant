@@ -1,0 +1,122 @@
+// 全部界面状态集中在一个全局里。Rust 侧通过 `ui.global::<Ui>()` 同步，
+// 命令统一走 `request(action)`，动作名在 controller.rs 的 actions 模块里定义。
+
+import { Theme } from "theme.slint";
+
+export struct EventRow {
+    idx: int,
+    time: string,
+    action: string,
+    detail: string,
+}
+
+export global Ui {
+    // ── 公共 ──
+    in-out property <string> status-text: "就绪";
+    // 0 就绪 / 1 运行中 / 2 提醒 / 3 错误
+    in-out property <int> status-level: 0;
+    // 0 无任务 / 1 连点 / 2 录制 / 3 播放
+    in-out property <int> task-kind: 0;
+    in-out property <bool> busy: false;
+    in-out property <string> notice: "";
+    in-out property <int> notice-level: 0;
+    // 用户点击提示条后记住它，避免同一条消息反复出现
+    in-out property <string> notice-dismissed: "";
+    in-out property <string> version-text: "";
+    in-out property <string> license-text: "Powered by Slint · https://slint.dev";
+    in-out property <int> theme-mode: 0;
+    // 当前选项卡：0 连点 / 1 录制
+    in-out property <int> tab: 0;
+    // 当前页的主按钮是否就是“停止”（用于决定底栏是否补一个停止入口）
+    in-out property <bool> page-has-main-stop: false;
+    in-out property <[string]> theme-options: ["跟随系统", "浅色", "深色"];
+
+    // 底栏：四个功能热键 + 当前任务热键
+    in-out property <string> hk-clicker-text: "F6";
+    in-out property <string> hk-record-text: "F8";
+    in-out property <string> hk-playback-text: "F9";
+    in-out property <string> hk-emergency-text: "Ctrl+Alt+F11";
+    in-out property <string> current-task-hotkey: "";
+    // 悬停长文本时在底栏显示全文
+    in-out property <string> hover-text: "";
+
+    // ── 连点 ──
+    in-out property <int> click-button: 0;
+    in-out property <int> click-mode: 0;
+    in-out property <string> custom-interval-text: "0.200";
+    in-out property <string> custom-interval-error: "";
+    in-out property <string> effective-interval-text: "0.100 秒";
+    in-out property <string> theoretical-rate-text: "10 次/秒";
+    in-out property <string> clicker-hotkey: "F6";
+    in-out property <bool> clicker-running: false;
+    in-out property <bool> clicker-arming: false;
+    in-out property <bool> clicker-config-locked: false;
+    in-out property <string> clicker-button-label: "开始连点";
+    in-out property <string> clicker-count-text: "0";
+    in-out property <string> clicker-elapsed-text: "00:00:00";
+    in-out property <string> clicker-note: "";
+
+    // ── 录制 / 回放 ──
+    in-out property <string> file-name: "未命名.mka";
+    in-out property <bool> dirty: false;
+    in-out property <bool> has-document: false;
+    in-out property <string> doc-summary-text: "45 个事件 · 7.000 秒";
+    in-out property <string> doc-meta-text: "客户区 952×666 @ 96 DPI";
+    in-out property <string> target-name: "未选择";
+    in-out property <bool> has-target: false;
+    in-out property <bool> target-invalid: false;
+    in-out property <[EventRow]> rows: [];
+    in-out property <string> first-action-hint: "";
+    in-out property <int> speed-preset: 1;
+    in-out property <string> custom-speed-text: "3";
+    in-out property <string> current-speed-text: "1×";
+    in-out property <string> speed-error: "";
+    in-out property <bool> loop-enabled: false;
+    in-out property <string> play-count-text: "1";
+    in-out property <bool> infinite: false;
+    in-out property <string> count-error: "";
+    in-out property <bool> progress-visible: false;
+    in-out property <string> progress-text: "未播放";
+    in-out property <float> round-progress: 0.0;
+    in-out property <string> record-timer: "00:00.0";
+    in-out property <string> record-count-text: "0 个事件";
+    in-out property <bool> playing: false;
+    in-out property <bool> recording: false;
+    // 录制中闪烁红点（Rust 每 500ms 翻转）
+    in-out property <bool> record-blink: false;
+    in-out property <bool> can-play: false;
+    in-out property <string> playback-button-label: "播放";
+    in-out property <string> record-button-label: "录制";
+
+    // ── 设置对话框 ──
+    in-out property <bool> settings-open: false;
+    in-out property <[string]> hotkey-options: [];
+    in-out property <int> hk-clicker: 0;
+    in-out property <int> hk-record: 0;
+    in-out property <int> hk-playback: 0;
+    in-out property <int> hk-emergency: 0;
+    in-out property <string> settings-error: "";
+    in-out property <string> settings-target-name: "未选择";
+    in-out property <bool> settings-has-target: false;
+    in-out property <int> settings-theme: 0;
+
+    // ── 导出 ──
+    in-out property <bool> export-open: false;
+    in-out property <string> export-path: "";
+    in-out property <int> export-speed-preset: 1;
+    in-out property <string> export-custom-speed-text: "3";
+    in-out property <string> export-speed-now: "1×";
+    in-out property <int> export-play-hotkey: 0;
+    in-out property <int> export-stop-hotkey: 4;
+    in-out property <bool> export-infinite: false;
+    in-out property <string> export-count-text: "1";
+    in-out property <string> export-summary: "";
+    in-out property <string> export-template-info: "";
+    in-out property <string> export-detail: "";
+    in-out property <bool> export-busy: false;
+    in-out property <string> export-error: "";
+    in-out property <bool> export-enabled: true;
+
+    // ── 唯一命令入口 ──
+    callback request(action: string);
+}

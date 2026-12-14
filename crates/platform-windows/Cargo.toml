@@ -1,0 +1,27 @@
+[package]
+name = "mka-win"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "键鼠精灵 Windows 平台层：热键、目标窗口、坐标、输入注入、可取消等待"
+
+[dependencies]
+mka-core.workspace = true
+mka-format.workspace = true
+thiserror.workspace = true
+crossbeam-channel.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_HiDpi",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+] }
+
+[features]
+# 仅用于自动化验收的旁路（跳过目标保护、录制注入输入）。正式发布不启用。
+test-hooks = []
