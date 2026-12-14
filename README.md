@@ -1,5 +1,7 @@
 # 键鼠精灵（MouseKeyAssistant）
 
+**中文** | [English](README.en.md)
+
 Windows 10/11 x64 桌面小工具，只做两件事：
 
 1. **鼠标连点**：按设定间隔在鼠标当前位置连续点击左/中/右键。
